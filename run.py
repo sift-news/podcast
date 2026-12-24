@@ -1,6 +1,7 @@
 """Makes today's short Sift podcast episode and updates the feed.
 python run.py --need        -> prints yes/no: is there a new briefing without an episode?
 python run.py               -> makes the episode, checks it, updates state.json and feed.xml
+python run.py --add SHA     -> the same for one older briefing (its own date is used)
 python run.py --test SHA    -> makes and checks an episode from an older briefing; the feed is not touched"""
 import datetime as dt, json, os, sys, tempfile, urllib.request
 from email.utils import format_datetime
@@ -113,11 +114,16 @@ def main():
             f.write_bytes(get(f"https://raw.githubusercontent.com/{DATA}/{a[1]}/daily_brief.mp3")); h = audio.hear(audio.pcm(f, limit=170)); f.unlink()
             print("HEARD", " ".join(w if k % 12 else f"[{t:.0f}s] {w}" for k, (w, t, _) in enumerate(h)))
         return
-    state = load("state.json"); sha, d = latest(); need = needed(d, state)
+    state = load("state.json"); add = a[1] if a[:1] == ["--add"] else None
+    if add:
+        sha, d = add, json.loads(get(f"https://raw.githubusercontent.com/{DATA}/{add}/daily_content.json")); need = all(e["day"] != d["updatedAt"][:10] for e in state["episodes"])
+    else: sha, d = latest(); need = needed(d, state)
     if a[:1] == ["--need"]: print("yes" if need else "no"); return
     if not need: print("Nothing new."); return
     try:
-        e = make(sha, d, ROOT / "episodes"); state["episodes"].insert(0, e)
+        e = make(sha, d, ROOT / "episodes")
+        if add: e["published"] = format_datetime((stamp(d) + dt.timedelta(minutes=30)).replace(microsecond=0))
+        state["episodes"] = sorted([e, *state["episodes"]], key=lambda x: x["day"], reverse=True)
         for old in state["episodes"][KEEP:]: (ROOT / "episodes" / f"{old['day']}.mp3").unlink(missing_ok=True)
         state["episodes"] = state["episodes"][:KEEP]; print("made:", e["title"])
     except Skip as e:

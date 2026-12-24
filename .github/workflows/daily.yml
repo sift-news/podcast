@@ -6,6 +6,10 @@ on:
     - cron: '7,27,47 10-13 * * *'
     - cron: '17 14-19 * * *'
   workflow_dispatch:
+    inputs:
+      older:
+        description: 'Only to add one older briefing: its sift-data version'
+        required: false
 concurrency:
   group: daily
   cancel-in-progress: false
@@ -21,13 +25,14 @@ jobs:
       name: github-pages
     env:
       GH_TOKEN: ${{ github.token }}
+      OLDER: ${{ inputs.older }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: main
       - id: need
         run: |
-          answer=$(python3 run.py --need); echo "new briefing without an episode: $answer"
+          answer=$(python3 run.py --need); if [ -n "$OLDER" ]; then answer=yes; fi; echo "new briefing without an episode: $answer"
           echo "go=$answer" >> "$GITHUB_OUTPUT"
       - if: steps.need.outputs.go == 'yes'
         uses: actions/setup-python@v7
@@ -45,7 +50,7 @@ jobs:
         name: Make and check the episode
         run: |
           pip install -q -r requirements.txt
-          python run.py
+          if [ -n "$OLDER" ]; then python run.py --add "$OLDER"; else python run.py; fi
       - if: steps.need.outputs.go == 'yes'
         name: Save it
         run: |
