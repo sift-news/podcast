@@ -43,9 +43,12 @@ def boundaries(wave, blocks):
         # the pause between the last word heard before the change and the first one after it
         a = heard[link[l]][2] + 0.22 * (e - 1 - l) - 0.35; b = heard[link[r]][1] - 0.22 * (r - e) + 0.35
         if b - a > 6 or b <= a: raise Skip(f"odd gap at a story change ({a:.1f} to {b:.1f} s)")
-        quiet = db[int(a * 100):int(b * 100)] < -40; runs = np.flatnonzero(np.diff(np.r_[0, quiet.astype(int), 0])).reshape(-1, 2)
-        if not len(runs) or max(y - x for x, y in runs) < 22: raise Skip(f"no clear pause at a story change near {a:.1f} s")
-        x, y = max(runs, key=lambda q: q[1] - q[0]); cuts.append(a + (x + y) / 200)
+        for wide in (0, 0.6):          # word times can be off by up to half a second, so look a little wider if needed
+            lo = max(0, a - wide); quiet = db[int(lo * 100):int((b + wide) * 100)] < -40
+            runs = np.flatnonzero(np.diff(np.r_[0, quiet.astype(int), 0])).reshape(-1, 2)
+            if len(runs) and max(y - x for x, y in runs) >= (22 if not wide else 40): break
+        else: raise Skip(f"no clear pause at a story change near {a:.1f} s")
+        x, y = max(runs, key=lambda q: q[1] - q[0]); cuts.append(float(int(lo * 100) / 100 + (x + y) / 200))
     return cuts
 
 def build(mp3, ending, parts, out, title, cover=None):
@@ -79,7 +82,7 @@ def check(out, blocks, ending_text):
     extra = max((b2 - b1 for tag, a1, a2, b1, b2 in sm.get_opcodes() if tag == "insert"), default=0); rep["extra_words"] = extra
     if extra > 5: raise Skip(f"{extra} words that should not be there")
     db = 20 * np.log10(np.sqrt((wave[:len(wave) // 160 * 160].reshape(-1, 160) ** 2).mean(1)) + 1e-9)
-    runs = np.flatnonzero(np.diff(np.r_[0, (db < -45).astype(int), 0])).reshape(-1, 2); rep["longest_pause"] = round(max((y - x for x, y in runs), default=0) / 100, 2)
+    runs = np.flatnonzero(np.diff(np.r_[0, (db < -45).astype(int), 0])).reshape(-1, 2); rep["longest_pause"] = round(float(max((y - x for x, y in runs), default=0)) / 100, 2)
     if rep["longest_pause"] > 2.6: raise Skip(f"a silence of {rep['longest_pause']} s")
     rep["loudness"] = loudness(out); rep["peak"] = round(float(np.abs(wave).max()), 2)
     if not -24 <= rep["loudness"] <= -13: raise Skip(f"volume is {rep['loudness']} LUFS")
