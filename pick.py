@@ -82,4 +82,7 @@ def choose(tops, stories):
     go(0, [], 0.0)
     det = [(t, i + 1, round(score[k][i], 2)) for k, (t, i) in enumerate(zip(tops, best[1]))]
     if sum(d[2] < 0.25 for d in det) >= 2: raise Skip(f"stories do not match the promised topics: {det}")
+    for k, d in enumerate(det):         # unclear promise: use the most prominent story that is still free
+        if d[2] < 0.25:
+            best[1][k] = -1; i = next(i for i in range(n) if i not in best[1]); best[1][k] = i; det[k] = (d[0], i + 1, d[2])
     return sorted(best[1]), det
