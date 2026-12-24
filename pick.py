@@ -22,14 +22,16 @@ def words(t): return {stem(w) for w in re.findall(r"[a-z]+", t.lower().replace("
 
 def split_script(script):
     paras = [p.strip() for p in script.split("\n") if p.strip()]
-    first = next((i for i, p in enumerate(paras) if len(p.split()) >= 80), None)
-    if first is None or first == 0 or first > 6: raise Skip("could not find where the first story starts")
-    stories = []
-    for p in paras[first:]:
-        if len(p.split()) < 80: break
-        stories.append(p)
-    if len(stories) < 3: raise Skip("fewer than three full stories")
-    return " ".join(paras[:first]), stories, " ".join(paras[first + len(stories):first + len(stories) + 1])
+    for size in (80, 50):               # some days every story is short
+        first = next((i for i, p in enumerate(paras) if len(p.split()) >= size), None)
+        if not first or first > 6: continue
+        stories = []
+        for p in paras[first:]:
+            if len(p.split()) < size: break
+            stories.append(p)
+        if len(stories) >= 3:
+            return " ".join(paras[:first]), stories, " ".join(paras[first + len(stories):first + len(stories) + 1])
+    raise Skip("could not find three full stories")
 
 LEAD = re.compile(r"(?i)^.*?\b(?:look(?:ing)? (?:at|into)|cover(?:ing)?|explor(?:e|ing)|discuss(?:ing)?|bring(?:ing)? you|follow(?:ing)?|(?:start|begin)(?:ing)? with|"
                   r"hear about|learn about|talk(?:ing)? about|examin(?:e|ing)|have|includ(?:e|es|ing)|focus(?:ing)? on|track(?:ing)?|break(?:ing)? down|report(?:ing)? on|are|is)\b:?\s+")
