@@ -93,7 +93,10 @@ def check(out, blocks, ending_text):
     rep["seams"] = seams; p = 0
     for i, b in enumerate(want):         # nothing left over from another story, nothing missing, right at each join
         q = p + len(b)
-        if not (p in link or p + 1 in link) or not (q - 1 in link or q - 2 in link): raise Skip(f"part {i + 1}: the very first or last words were not heard")
+        f = min(k for k in range(p, q) if k in link); z = max(k for k in range(p, q) if k in link)
+        for w1, w2 in ((flat[p:f], h[max(0, link[f] - (f - p)):link[f]]), (flat[z + 1:q], h[link[z] + 1:link[z] + q - z])):
+            # names are often spelled differently by the listener, so compare letters, not whole words
+            if len(w1) > 1 and same("".join(w1), "".join(w2)) < 0.5: raise Skip(f"part {i + 1}: expected {w1} at its edge but heard {w2}")
         if i + 1 < len(want):
             l = max(k for k in range(p, q) if k in link); r = min(k for k in range(q, q + len(want[i + 1])) if k in link)
             if link[r] - link[l] > r - l + 1: raise Skip(f"stray words after part {i + 1}: {h[link[l] + 1:link[r]]}")
