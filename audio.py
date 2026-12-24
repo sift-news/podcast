@@ -25,12 +25,15 @@ def hear(wave):
         from faster_whisper import WhisperModel
         _model = WhisperModel(SIZE, device="cpu", compute_type="int8")
     seg, _ = _model.transcribe(wave, word_timestamps=True, beam_size=2, condition_on_previous_text=False)
-    return [(norm(p), w.start, w.end) for s in seg for w in s.words for p in split(w.word)]
+    return [(p, w.start, w.end) for s in seg for w in s.words for p in split(w.word)]
 
-NUM = {str(i): w for i, w in enumerate("zero one two three four five six seven eight nine ten".split())}
-def norm(w): return NUM.get(w, w)
-def split(t): return re.findall(r"[a-z0-9]+", t.lower().replace("’", "'").replace("'", "").replace("u.s.", "us"))
-def toks(t): return [norm(w) for w in split(t)]
+# numbers are written differently by the script ("sixty-five dollars") and the listener ("$65"), so they are left out
+NUM = set("""zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen
+twenty thirty forty fifty sixty seventy eighty ninety hundred thousand point dollar dollars percent""".split())
+def split(t):
+    t = re.sub(r"\bu\.s\.?", "us", t.lower().replace("’", "'")).replace("'", "")
+    return [w for w in re.findall(r"[a-z0-9]+", t) if w not in NUM and not w[0].isdigit()]
+def toks(t): return split(t)
 def same(a, b): return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
 
 def boundaries(wave, blocks, second=False):
