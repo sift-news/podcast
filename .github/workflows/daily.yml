@@ -1,0 +1,68 @@
+name: Daily episode
+on:
+  schedule:
+    # The briefing is usually ready around 10:00 UTC. GitHub's timer can be late, so it tries often.
+    # A try with nothing new stops after a few seconds.
+    - cron: '7,27,47 10-13 * * *'
+    - cron: '17 14-19 * * *'
+  workflow_dispatch:
+concurrency:
+  group: daily
+  cancel-in-progress: false
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+jobs:
+  episode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: github-pages
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - id: need
+        run: |
+          answer=$(python3 run.py --need); echo "new briefing without an episode: $answer"
+          echo "go=$answer" >> "$GITHUB_OUTPUT"
+      - if: steps.need.outputs.go == 'yes'
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+      - if: steps.need.outputs.go == 'yes'
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/huggingface
+            /tmp/fastembed_cache
+          key: models-v1
+      - if: steps.need.outputs.go == 'yes'
+        name: Make and check the episode
+        run: |
+          pip install -q -r requirements.txt
+          python run.py
+      - if: steps.need.outputs.go == 'yes'
+        name: Save it
+        run: |
+          git config user.name "Sift"
+          git config user.email "sift-news@users.noreply.github.com"
+          git add -A episodes state.json feed.xml
+          git commit -m "Episode $(date -u +%F)" || exit 0
+          git pull --rebase origin main
+          git push origin HEAD:main
+      - if: steps.need.outputs.go == 'yes' || github.event_name == 'workflow_dispatch'
+        name: Collect the public files
+        run: |
+          mkdir -p _site && cp -r episodes cover.jpg _site/ && { cp feed.xml _site/ || true; }
+          rm -f _site/episodes/.gitkeep
+      - if: steps.need.outputs.go == 'yes' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - if: steps.need.outputs.go == 'yes' || github.event_name == 'workflow_dispatch'
+        uses: actions/deploy-pages@v5

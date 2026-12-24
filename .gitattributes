@@ -1,0 +1,4 @@
+*.wav binary
+*.mp3 binary
+*.jpg binary
+* text=auto eol=lf
