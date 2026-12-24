@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Sift: Short Daily News Briefing</title>
+    <link>https://sift-news.github.io/</link>
+    <atom:link href="https://sift-news.github.io/podcast/feed.xml" rel="self" type="application/rss+xml"/>
+    <language>en-us</language>
+    <copyright>Sift</copyright>
+    <description>Three news stories in about three minutes, in plain and calm language. Written and voiced with AI. Hear the full daily briefing in the Sift app, free to download on the App Store and Google Play.</description>
+    <itunes:author>Sift</itunes:author>
+    <itunes:owner><itunes:name>Sift</itunes:name><itunes:email>sift.news.app@gmail.com</itunes:email></itunes:owner>
+    <itunes:image href="https://sift-news.github.io/podcast/cover.jpg"/>
+    <image><url>https://sift-news.github.io/podcast/cover.jpg</url><title>Sift: Short Daily News Briefing</title><link>https://sift-news.github.io/</link></image>
+    <itunes:category text="News"><itunes:category text="Daily News"/></itunes:category>
+    <itunes:explicit>false</itunes:explicit>
+    <itunes:type>episodic</itunes:type>
+    <item>
+      <title>A meeting between leaders of the United States and Israel, a space flight milestone, new rules for computer chips | December 23</title>
+      <description><![CDATA[<p>In today's short briefing:</p><ul><li>A meeting between leaders of the United States and Israel</li><li>A space flight milestone</li><li>New rules for computer chips</li></ul><p>Hear the full daily briefing in the Sift app, free to download on the App Store and Google Play: <a href="https://sift-news.github.io/">sift-news.github.io</a></p><p>This episode was written and voiced with AI.</p>]]></description>
+      <link>https://sift-news.github.io/</link>
+      <guid isPermaLink="false">sift-short-2026-12-23</guid>
+      <pubDate>Wed, 23 Dec 2026 10:21:33 +0000</pubDate>
+      <enclosure url="https://sift-news.github.io/podcast/episodes/2026-12-23.mp3" length="2120786" type="audio/mpeg"/>
+      <itunes:duration>177</itunes:duration>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:explicit>false</itunes:explicit>
+    </item>
+  </channel>
+</rss>
