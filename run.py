@@ -38,11 +38,14 @@ def cap(t): return t[:1].upper() + t[1:]
 def make(sha, d, folder):
     from pick import Skip
     import audio
-    try: return attempt(sha, d, folder)
-    except Skip as e:
-        print("first try failed:", e, "| listening again with the stronger speech model"); audio.stronger(); return attempt(sha, d, folder)
+    for n, (model, second) in enumerate([("base", False), ("base", True), ("small", False), ("small", True)]):
+        if (model, second) == ("small", False): audio.stronger()
+        try: return attempt(sha, d, folder, second)
+        except Skip as e:
+            print(f"try {n + 1} failed:", e)
+            if n == 3: raise
 
-def attempt(sha, d, folder):
+def attempt(sha, d, folder, second):
     from pick import split_script, topics, choose
     import audio
     welcome, stories, after = split_script(d["audioBrief"]["script"]); tops = topics(welcome); pick, det = choose(tops, stories)
@@ -50,7 +53,7 @@ def attempt(sha, d, folder):
     mp3.write_bytes(get(f"https://raw.githubusercontent.com/{DATA}/{sha}/daily_brief.mp3"))
     upto = pick[-1] + 1; blocks = [welcome, *stories[:upto]]; nxt = stories[upto] if upto < len(stories) else after
     words = sum(len(b.split()) for b in blocks); wave = audio.pcm(mp3, limit=int(words / 2.0) + 60)
-    cuts = audio.boundaries(wave, [*blocks, " ".join(nxt.split()[:15])]); edge = [0.0, *cuts]
+    cuts = audio.boundaries(wave, [*blocks, " ".join(nxt.split()[:15])], second); edge = [0.0, *cuts]
     parts = [(0.0, cuts[0])] + [(edge[i + 1], edge[i + 2]) for i in pick]
     if len(pick) and pick == list(range(len(pick))): parts = [(0.0, edge[len(pick) + 1])]      # first stories in a row: one clean piece
     day = d["updatedAt"][:10]; date = dt.date.fromisoformat(day); nice = f"{date:%B} {date.day}"

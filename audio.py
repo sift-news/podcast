@@ -33,8 +33,9 @@ def split(t): return re.findall(r"[a-z0-9]+", t.lower().replace("’", "'").repl
 def toks(t): return [norm(w) for w in split(t)]
 def same(a, b): return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
 
-def boundaries(wave, blocks):
-    """blocks = spoken texts in order. Returns the cut time after each block except the last."""
+def boundaries(wave, blocks, second=False):
+    """blocks = spoken texts in order. Returns the cut time after each block except the last.
+    second = where two pauses are about equally likely, use the other one."""
     heard = hear(wave); script = []; ends = []
     for b in blocks: script += toks(b); ends.append(len(script))
     sm = difflib.SequenceMatcher(None, script, [h[0] for h in heard], autojunk=False)
@@ -44,15 +45,19 @@ def boundaries(wave, blocks):
     for e in ends[:-1]:
         l = next((i for i in range(e - 1, e - 7, -1) if i in link), None); r = next((i for i in range(e, e + 7) if i in link), None)
         if l is None or r is None: raise Skip(f"could not match the audio to the script at a story change: {script[e - 8:e]} / {script[e:e + 8]}")
-        # the pause between the last word heard before the change and the first one after it
-        a = heard[link[l]][2] + 0.22 * (e - 1 - l) - 0.35; b = heard[link[r]][1] - 0.22 * (r - e) + 0.35
-        if b - a > 6 or b <= a: raise Skip(f"odd gap at a story change ({a:.1f} to {b:.1f} s)")
-        for wide in (0, 0.6):          # word times can be off by up to half a second, so look a little wider if needed
-            lo = max(0, a - wide); quiet = db[int(lo * 100):int((b + wide) * 100)] < -40
-            runs = np.flatnonzero(np.diff(np.r_[0, quiet.astype(int), 0])).reshape(-1, 2)
-            if len(runs) and max(y - x for x, y in runs) >= (22 if not wide else 40): break
-        else: raise Skip(f"no clear pause at a story change near {a:.1f} to {b:.1f} s, pauses {[(round(lo + float(x) / 100, 2), round(float(y - x) / 100, 2)) for x, y in runs]}")
-        x, y = max(runs, key=lambda q: q[1] - q[0]); cuts.append(float(int(lo * 100) / 100 + (x + y) / 200))
+        # the pause between the last word heard before the change and the first one after it.
+        # word times can be off by up to half a second, so nearby pauses count too: long and close is best
+        before = heard[link[l]][2] + 0.22 * (e - 1 - l); after = heard[link[r]][1] - 0.22 * (r - e)
+        if after - before > 5 or after < before - 1.5: raise Skip(f"odd gap at a story change ({before:.1f} to {after:.1f} s)")
+        lo = max(0, min(before, after) - 0.95); hi = max(before, after) + 0.95; quiet = db[int(lo * 100):int(hi * 100)] < -40; found = []
+        for x, y in np.flatnonzero(np.diff(np.r_[0, quiet.astype(int), 0])).reshape(-1, 2):
+            t = int(lo * 100) / 100 + (x + y) / 200; long = (y - x) / 100
+            far = max(0, min(before, after) - t, t - max(before, after))
+            if long >= 0.12: found.append((min(long, 0.7) - 0.4 * far, t))
+        found.sort(reverse=True)
+        if not found: raise Skip(f"no pause at a story change near {before:.1f} s")
+        use = 1 if second and len(found) > 1 and found[0][0] - found[1][0] < 0.25 else 0
+        cuts.append(round(float(found[use][1]), 3))
     return cuts
 
 def build(mp3, ending, parts, out, title, cover=None):
@@ -82,7 +87,14 @@ def check(out, blocks, ending_text):
         cov = sum((p + k) in link for k in range(len(b))) / len(b)
         if cov < 0.8: raise Skip(f"part {i + 1} matches only {cov:.0%}, not heard: {[b[k] for k in range(len(b)) if (p + k) not in link][:30]}")
         p += len(b)
-    rep["seams"] = seams
+    rep["seams"] = seams; p = 0
+    for i, b in enumerate(want):         # nothing left over from another story, nothing missing, right at each join
+        q = p + len(b)
+        if not (p in link or p + 1 in link) or not (q - 1 in link or q - 2 in link): raise Skip(f"part {i + 1}: the very first or last words were not heard")
+        if i + 1 < len(want):
+            l = max(k for k in range(p, q) if k in link); r = min(k for k in range(q, q + len(want[i + 1])) if k in link)
+            if link[r] - link[l] > r - l + 1: raise Skip(f"stray words after part {i + 1}: {h[link[l] + 1:link[r]]}")
+        p = q
     extra = max((b2 - b1 for tag, a1, a2, b1, b2 in sm.get_opcodes() if tag == "insert"), default=0); rep["extra_words"] = extra
     if extra > 5: raise Skip(f"{extra} words that should not be there")
     db = 20 * np.log10(np.sqrt((wave[:len(wave) // 160 * 160].reshape(-1, 160) ** 2).mean(1)) + 1e-9)
