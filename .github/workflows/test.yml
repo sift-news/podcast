@@ -27,7 +27,7 @@ jobs:
           path: |
             ~/.cache/huggingface
             /tmp/fastembed_cache
-          key: models-v1
+          key: models-v2
       - run: |
           pip install -q -r requirements.txt
           python run.py --test ${{ matrix.sha }}

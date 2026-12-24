@@ -3,7 +3,7 @@ import difflib, re, subprocess
 from pathlib import Path
 import numpy as np, imageio_ffmpeg
 from pick import Skip
-FF = imageio_ffmpeg.get_ffmpeg_exe(); SR = 16000; _model = None
+FF = imageio_ffmpeg.get_ffmpeg_exe(); SR = 16000; _model = None; SIZE = "base.en"
 
 def ff(*a):
     r = subprocess.run([FF, "-hide_banner", *map(str, a)], capture_output=True)
@@ -15,11 +15,15 @@ def pcm(f, limit=None):
 def loudness(f):
     m = re.findall(r"I:\s+(-?[\d.]+) LUFS", ff("-i", f, "-af", "ebur128=framelog=quiet", "-f", "null", "-").stderr.decode(errors="replace"))
     return float(m[-1])
+def stronger():
+    """Use the slower, more exact speech model from now on."""
+    global _model, SIZE
+    _model, SIZE = None, "small.en"
 def hear(wave):
     global _model
     if _model is None:
         from faster_whisper import WhisperModel
-        _model = WhisperModel("base.en", device="cpu", compute_type="int8")
+        _model = WhisperModel(SIZE, device="cpu", compute_type="int8")
     seg, _ = _model.transcribe(wave, word_timestamps=True, beam_size=2, condition_on_previous_text=False)
     return [(norm(p), w.start, w.end) for s in seg for w in s.words for p in split(w.word)]
 
@@ -39,7 +43,7 @@ def boundaries(wave, blocks):
     cuts = []
     for e in ends[:-1]:
         l = next((i for i in range(e - 1, e - 7, -1) if i in link), None); r = next((i for i in range(e, e + 7) if i in link), None)
-        if l is None or r is None: raise Skip("could not match the audio to the script at a story change")
+        if l is None or r is None: raise Skip(f"could not match the audio to the script at a story change: {script[e - 8:e]} / {script[e:e + 8]}")
         # the pause between the last word heard before the change and the first one after it
         a = heard[link[l]][2] + 0.22 * (e - 1 - l) - 0.35; b = heard[link[r]][1] - 0.22 * (r - e) + 0.35
         if b - a > 6 or b <= a: raise Skip(f"odd gap at a story change ({a:.1f} to {b:.1f} s)")
@@ -47,7 +51,7 @@ def boundaries(wave, blocks):
             lo = max(0, a - wide); quiet = db[int(lo * 100):int((b + wide) * 100)] < -40
             runs = np.flatnonzero(np.diff(np.r_[0, quiet.astype(int), 0])).reshape(-1, 2)
             if len(runs) and max(y - x for x, y in runs) >= (22 if not wide else 40): break
-        else: raise Skip(f"no clear pause at a story change near {a:.1f} s")
+        else: raise Skip(f"no clear pause at a story change near {a:.1f} to {b:.1f} s, pauses {[(round(lo + float(x) / 100, 2), round(float(y - x) / 100, 2)) for x, y in runs]}")
         x, y = max(runs, key=lambda q: q[1] - q[0]); cuts.append(float(int(lo * 100) / 100 + (x + y) / 200))
     return cuts
 
@@ -76,7 +80,7 @@ def check(out, blocks, ending_text):
         first = sum((p + k) in link for k in range(6)); last = sum((p + len(b) - 1 - k) in link for k in range(6)); seams.append((first, last))
         if first < 3 or last < 3: raise Skip(f"part {i + 1} seems cut off at its start or end {seams}")
         cov = sum((p + k) in link for k in range(len(b))) / len(b)
-        if cov < 0.8: raise Skip(f"part {i + 1} matches only {cov:.0%}")
+        if cov < 0.8: raise Skip(f"part {i + 1} matches only {cov:.0%}, not heard: {[b[k] for k in range(len(b)) if (p + k) not in link][:30]}")
         p += len(b)
     rep["seams"] = seams
     extra = max((b2 - b1 for tag, a1, a2, b1, b2 in sm.get_opcodes() if tag == "insert"), default=0); rep["extra_words"] = extra

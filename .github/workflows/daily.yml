@@ -40,7 +40,7 @@ jobs:
           path: |
             ~/.cache/huggingface
             /tmp/fastembed_cache
-          key: models-v1
+          key: models-v2
       - if: steps.need.outputs.go == 'yes'
         name: Make and check the episode
         run: |

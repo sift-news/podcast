@@ -36,6 +36,13 @@ def needed(d, state):
 def cap(t): return t[:1].upper() + t[1:]
 
 def make(sha, d, folder):
+    from pick import Skip
+    import audio
+    try: return attempt(sha, d, folder)
+    except Skip as e:
+        print("first try failed:", e, "| listening again with the stronger speech model"); audio.stronger(); return attempt(sha, d, folder)
+
+def attempt(sha, d, folder):
     from pick import split_script, topics, choose
     import audio
     welcome, stories, after = split_script(d["audioBrief"]["script"]); tops = topics(welcome); pick, det = choose(tops, stories)
