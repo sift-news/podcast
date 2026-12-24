@@ -67,9 +67,9 @@ def attempt(sha, d, folder, second):
 
 def feed(state):
     def item(e):
-        url = f"{SITE}episodes/{e['day']}.mp3"; li = "".join(f"<li>{escape(t)}</li>" for t in e["topics"])
-        html = (f"<p>In today's short briefing:</p><ul>{li}</ul>" if li else "<p>Three of today's biggest news stories, in about three minutes.</p>") + \
-               f'<p>Hear the full daily briefing in the Sift app, free to download on the App Store and Google Play: <a href="https://sift-news.github.io/">sift-news.github.io</a></p>' \
+        url = f"{SITE}episodes/{e['day']}.mp3"; li = "".join(f"<li>{escape(t)}.</li> " for t in e["topics"])
+        html = (f"<p>In today's short briefing:</p> <ul>{li}</ul> " if li else "<p>Three of today's biggest news stories, in about three minutes.</p>") + \
+               f'<p>Hear the full daily briefing in the Sift app, free to download on the App Store and Google Play: <a href="https://sift-news.github.io/">sift-news.github.io</a></p> ' \
                "<p>This episode was written and voiced with AI.</p>"
         return f"""    <item>
       <title>{escape(e['title'])}</title>
