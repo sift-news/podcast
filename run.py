@@ -105,7 +105,10 @@ def main():
     if a[:1] == ["--test"]:
         d = json.loads(get(f"https://raw.githubusercontent.com/{DATA}/{a[1]}/daily_content.json")); out = ROOT / "test"; out.mkdir(exist_ok=True)
         try: print(json.dumps(make(a[1], d, out), indent=1)); print("RESULT", d["updatedAt"][:10], "OK")
-        except Skip as e: print("RESULT", d["updatedAt"][:10], "SKIP:", e)
+        except Skip as e:
+            print("RESULT", d["updatedAt"][:10], "SKIP:", e); import audio; f = out / "full.mp3"
+            f.write_bytes(get(f"https://raw.githubusercontent.com/{DATA}/{a[1]}/daily_brief.mp3")); h = audio.hear(audio.pcm(f, limit=170)); f.unlink()
+            print("HEARD", " ".join(w if k % 12 else f"[{t:.0f}s] {w}" for k, (w, t, _) in enumerate(h)))
         return
     state = load("state.json"); sha, d = latest(); need = needed(d, state)
     if a[:1] == ["--need"]: print("yes" if need else "no"); return
