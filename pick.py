@@ -34,10 +34,11 @@ def split_script(script):
     raise Skip("could not find three full stories")
 
 LEAD = re.compile(r"(?i)^.*?\b(?:look(?:ing)? (?:at|into)|cover(?:ing)?|explor(?:e|ing)|discuss(?:ing)?|bring(?:ing)? you|follow(?:ing)?|(?:start|begin)(?:ing)? with|"
-                  r"hear about|learn about|talk(?:ing)? about|examin(?:e|ing)|have|includ(?:e|es|ing)|focus(?:ing)? on|track(?:ing)?|break(?:ing)? down|report(?:ing)? on|are|is)\b:?\s+")
+                  r"hear about|learn about|talk(?:ing)? about|examin(?:e|ing)|have|includ(?:e|es|ing)|focus(?:ing)? on|track(?:ing)?|break(?:ing)? down|report(?:ing)? on|(?:are|is)(?! \w+ing\b))\b:?\s+")
 def topics(welcome):
     for s in reversed(re.split(r"(?<=[.!?])\s+", welcome)):
         if s.count(",") >= 1 and re.search(r"(?i)today|, and more|this (?:episode|briefing)|coming up|we ", s):
+            if re.search(r"(?i)\b(?:version|summary|guide|plain|clear)\b", s) and not re.search(r"(?i)\bwe\b", s): continue
             s = re.sub(r"(?i)^today,?\s+(?!we\b)", "", s)
             if re.match(r"(?i)today|in this|coming|this |on this|we", s) or "we " in s.lower()[:40]: s = LEAD.sub("", s, count=1)
             elif re.search(r"(?i)\b(?:version|summary|guide|news)\b", s.split(",")[1] if "," in s else ""): continue
